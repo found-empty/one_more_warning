@@ -1,0 +1,2 @@
+# atheris, which fuzzes the readers (Linux only: it publishes no other wheels).
+atheris==3.1.0
