@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 from one_more_warning.build import Build, Unit
 from one_more_warning.causes import Causes
 from one_more_warning.compilers import LANGUAGE_NAMES, Compiler, Warnings, optimised
+from one_more_warning.state import State
 from one_more_warning.trial import Hit, Own, Trial, Trials
 
 
@@ -54,10 +56,12 @@ class Files:
 
 @dataclass(frozen=True, slots=True)
 class Rung:
-    """A warning to climb, with every place to fix first: the hits of the warnings it turns on are its own."""
+    """A warning to climb, with every place to fix first."""
 
     warning: str
     hits: tuple[Hit, ...]
+    # The other warnings that enabling this one turns on; their hits are among `hits`.
+    brings: tuple[str, ...] = ()
 
     @property
     def files(self) -> int:
@@ -107,10 +111,11 @@ def grouped(build: Build) -> tuple[Files, ...]:
     )
 
 
-def climb(files: Files, own: Own, jobs: int) -> Ladder:
+def climb(files: Files, state: State, own: Own, jobs: int) -> Ladder:
     """The ladder of `files`, from one trial build with everything still off turned on."""
     policy = files.compiler.policy
-    open_ = {name for name in files.off | files.unsaid if not policy.is_foreign(name)}
+    settled = state.settled(files.compiler.kind)
+    open_ = {name for name in (files.off | files.unsaid) - settled if not policy.is_foreign(name)}
     facts = {name for name in open_ if policy.fact(name) is not None}
     lacking = {name: option for name in sorted(open_ - facts) if (option := policy.lacks(name, files.units))}
     names = sorted(open_ - facts - lacking.keys())
@@ -142,7 +147,15 @@ def _rungs(files: Files, brought: dict[str, frozenset[str]], trials: Trials) -> 
 
 def _rung(warning: str, brings: frozenset[str], found: Trial, causes: Causes) -> Rung:
     named = {hit for hits in found.hits.values() for hit in hits if hit.warning in brings}
-    return Rung(warning, tuple(sorted(named | causes.found.get(warning, frozenset()))))
+    return Rung(
+        warning, tuple(sorted(named | causes.found.get(warning, frozenset()))), tuple(sorted(brings - {warning}))
+    )
+
+
+def cheapest(ladders: Sequence[Ladder]) -> tuple[Ladder, Rung] | None:
+    """The one rung to climb next, or None at the top of every ladder."""
+    steps = [(ladder, ladder.rungs[0]) for ladder in ladders if ladder.rungs]
+    return min(steps, key=lambda step: _cost(step[1]), default=None)
 
 
 def _cost(rung: Rung) -> tuple[int, int, str]:

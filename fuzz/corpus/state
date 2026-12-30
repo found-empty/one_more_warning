@@ -1,0 +1,6 @@
+1[[climbed]]
+warning = "-Wshadow"
+compiler = "gcc"
+[[declined]]
+warning = "-Wvla"
+reason = "fine"
