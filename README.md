@@ -6,7 +6,7 @@ One More Warning finds the compiler warnings your project doesn't have enabled y
 
 Part of [Found Empty](https://found-empty.com), a family of tools that check whether a project's safety gates actually do anything.
 
-> **Status: design stage.** Nothing here is released yet. This README describes what the tool will do; commands and output below are illustrative. Feedback on the design is very welcome in the issues.
+> **Status: early.** `report` works with GCC and Clang; `next` and `check` are to come. Nothing is released yet. What is still to come is in the [design](docs/design.md) and the issues.
 
 ## Why
 
@@ -23,44 +23,43 @@ Nobody knows which of those to enable next, or what it would cost. A ratchet sto
 2. **Discover what you don't.** It asks the installed compiler for its full warning list (`g++ -Q --help=warnings`, `diagtool tree`) and works out what is still off. The list always comes from your compiler, never a hard-coded table, so it stays correct across versions.
 3. **Trial-build once with everything on.** Every diagnostic carries its warning name (`[-Wshadow]`, `C4100`), so a single build tells it how many hits each warning would produce, and where.
 4. **Rank the candidates.** Warnings with zero hits are free: enable them today. The rest are ordered by value against the number of fixes needed.
-5. **Propose the next rung.** When your build is clean, it suggests one warning, with the list of places to fix.
-6. **Hold the line.** Every warning you have climbed is treated as an error from then on.
+5. **Propose the next rung (planned).** When your build is clean, it suggests one warning, with the list of places to fix.
+6. **Hold the line (planned).** Every warning you have climbed is treated as an error from then on.
 
 ## Example (illustrative)
 
 ```text
 $ one-more-warning report
-Compiler: g++ 14.2   Baseline: -Wall -Wextra -Werror
+g++ (GCC) 15.2.0, C++: 47 files, 138 warnings on in all of them
 
 Free rungs (0 hits, enable today):
-  -Wduplicated-cond  -Wlogical-op  -Wnull-dereference  -Wextra-semi  (+11 more)
+  -Wduplicated-cond  -Wlogical-op  -Wundef
 
 Next rungs:
-  warning                   hits  files
-  -Wshadow                     3      2
-  -Wnon-virtual-dtor           5      4
-  -Wold-style-cast            41     17
-  -Wconversion             1,204    163
-
-Suggested next: -Wshadow (3 fixes)
+  warning             hits  files
+  -Wshadow               3      2
+  -Wnon-virtual-dtor     5      4
+  -Wold-style-cast      41     17
 ```
 
-## Planned usage
+## Usage
+
+It needs Python 3.12, the project's own compiler and its `compile_commands.json`, which CMake (`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`), Meson and Bear write. For Clang it also needs `diagtool`, in LLVM's or the distribution's `clang-tools` package.
 
 ```sh
-pip install one-more-warning
+pip install git+https://github.com/found-empty/one_more_warning
 
 one-more-warning report      # what is on, what is off, what each would cost
-one-more-warning next        # the single next warning to enable, with its fixes
-one-more-warning check       # CI mode: fail if a climbed warning reappears
 ```
+
+`--build` names the `compile_commands.json` when there are several, and `--exclude DIR` leaves out code that is not the project's. The exit status is 0 with an answer and 2 without one.
 
 ## Compilers
 
 | Compiler | Warning discovery | Status |
 | --- | --- | --- |
-| GCC | `-Q --help=warnings`, diffed with and without each group flag | Planned, first |
-| Clang | `-Weverything` and `diagtool tree` | Planned, first |
+| GCC | `-Q --help=warnings`, diffed with and without each group flag | Works |
+| Clang | `diagtool show-enabled` and `diagtool tree` | Works |
 | MSVC | `/Wall`, with a table of warning levels built from Microsoft's documentation | Planned, later |
 
 clang-tidy checks and other analyzers have the same shape and may become ladders of their own.
@@ -68,13 +67,12 @@ clang-tidy checks and other analyzers have the same shape and may become ladders
 ## Design principles
 
 - **The compiler is the source of truth.** Warning lists and group memberships are generated from the installed compiler every run.
-- **No silent climbing.** A rung only counts if your suppression count didn't rise while you reached it. Silencing a warning with `NOLINT` or a pragma isn't progress. (Pairs with [Found Silent](https://github.com/found-empty/found_silent).)
+- **No silent climbing (planned).** A rung only counts if your suppression count didn't rise while you reached it. Silencing a warning with `NOLINT` or a pragma isn't progress. (Pairs with [Found Silent](https://github.com/found-empty/found_silent).)
 - **Opinionated, but overridable.** Some warnings state facts rather than problems (`-Wpadded`, `-Wabi`, `-Wsystem-headers`). They are skipped by default. Any warning can be declined with a recorded reason.
 - **Small steps.** One warning at a time, so each change is a reviewable pull request.
 
 ## Open questions
 
-- Single warnings, or named levels (bundles) that give a project a number to quote?
 - How to keep trial builds affordable on large C++ projects: incremental, or sampled?
 - How to integrate with CMake and other build systems.
 
@@ -87,5 +85,3 @@ clang-tidy checks and other analyzers have the same shape and may become ladders
 | **One More Warning** | Proposes the next compiler warning to enable |
 | [Found Silent](https://github.com/found-empty/found_silent) | Counts every way a codebase silences its own checks |
 | [emptywatch](https://github.com/found-empty/emptywatch) | Verifies settings and merge history match what the project claims |
-
-

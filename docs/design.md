@@ -1,16 +1,23 @@
 # One More Warning design
 
-Status: initial design, for review. Nothing here is built yet. Each decision gives its reason; the ones marked **to review** are proposals the README left open.
+Status: the first part is built: `report`, for GCC and Clang. "Not built yet" lists the rest. Each decision gives its reason.
 
 ## Decided
 
 - **Single rungs.** One warning is the unit of progress, as the README's "Small steps" says. The number a project quotes is the rungs it has climbed. Named levels may come later, derived from rungs, never as the mechanism.
 
-## Proposed
+## Not built yet
+
+- Everything taken from emptyproof ("On emptyproof"): silences, code roles, the compilers CI uses, and whether CI makes warnings errors. `--exclude` names the code that is not the project's until then.
+- `next` and `check`, with the state file.
+- `--codegen`, `--sample` and the cache ("Trial builds"). Warnings that need code generation are listed, not counted.
+- MSVC.
+
+## Design
 
 ### Stack
 
-Python 3.10+, packaged for `pip install one-more-warning`, with emptyproof's gates: ruff, mypy strict, pytest with branch coverage, mutation testing, and emptyproof itself on CI. It depends on emptyproof (see "On emptyproof") and nothing else; the compilers are run as programs.
+Python 3.12+, packaged for `pip install one-more-warning`, with emptyproof's gates: ruff, mypy strict, pytest with branch coverage, mutation testing, and emptyproof itself on CI. It is to depend on emptyproof (see "On emptyproof") and nothing else; the compilers are run as programs.
 
 ### On emptyproof
 
@@ -23,7 +30,7 @@ Much of what One More Warning needs to know about a project, emptyproof reads al
 
 What only One More Warning does is its own: trial builds, counting each warning's hits, ranking, and the ladder.
 
-### What a project's build is (**to review**)
+### What a project's build is
 
 The build is read through `compile_commands.json`, which CMake (`CMAKE_EXPORT_COMPILE_COMMANDS`) and Meson write, and Bear records for any other build. It names every translation unit with its exact flags, so the tool needs no knowledge of each build system and never edits build files. A project without one is told how to make it, and the tool stops.
 
@@ -39,7 +46,7 @@ The build is read through `compile_commands.json`, which CMake (`CMAKE_EXPORT_CO
 
 `next` writes nothing; the project adds the rung when it lands the fixes. Climbed warnings still have to be enabled in the build: `check` verifies that, from `compile_commands.json`.
 
-### Trial builds (**to review**)
+### Trial builds
 
 One trial build per compiler, with every warning that is still off enabled at once:
 

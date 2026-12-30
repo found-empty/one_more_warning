@@ -1,0 +1,72 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "one-more-warning"
+# One version: `one_more_warning.__version__`, which `--version` prints.
+dynamic = ["version"]
+description = "Proposes the next compiler warning to enable in a C or C++ project, with what it would cost."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Unlicense"
+license-files = ["LICENSE"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: C",
+    "Programming Language :: C++",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/found-empty/one_more_warning"
+Issues = "https://github.com/found-empty/one_more_warning/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "one_more_warning.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["one_more_warning*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "FA", "I", "B", "BLE", "C4", "PIE", "RET", "S", "SIM", "UP", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+"fuzz/**" = ["S101"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["one_more_warning", "tests", "fuzz"]
+
+[[tool.mypy.overrides]]
+# atheris ships no type information.
+module = ["atheris"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["one_more_warning"]
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true
+
+[tool.mutmut]
+source_paths = ["one_more_warning/"]
+pytest_add_cli_args_test_selection = ["tests/"]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "--timeout=300"]

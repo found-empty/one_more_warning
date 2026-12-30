@@ -1,0 +1,1 @@
+[{"directory": "/b", "file": "a.cpp", "command": "ccache g++ -Wall -MF a.d -o a.o -c a.cpp"}, {"file": "b.c", "arguments": ["gcc", "@x", "b.c"]}]
