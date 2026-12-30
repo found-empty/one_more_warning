@@ -10,7 +10,7 @@ Status: the first part is built: `report`, for GCC and Clang. "Not built yet" li
 
 - Everything taken from emptyproof ("On emptyproof"): silences, code roles, the compilers CI uses, and whether CI makes warnings errors. `--exclude` names the code that is not the project's until then.
 - `next` and `check`, with the state file.
-- `--codegen`, `--sample` and the cache ("Trial builds"). Warnings that need code generation are listed, not counted.
+- `--sample` and the cache ("Trial builds").
 - MSVC.
 
 ## Design
@@ -48,10 +48,12 @@ The build is read through `compile_commands.json`, which CMake (`CMAKE_EXPORT_CO
 
 ### Trial builds
 
-One trial build per compiler, with every warning that is still off enabled at once:
+Per compiler, every file is compiled with every warning that is still off enabled at once:
 
-- `-fsyntax-only` by default, which is fast and enough for most front-end warnings.
-- Warnings that need the optimiser or code generation (GCC's `-Wnull-dereference`, `-Wmaybe-uninitialized`, `-Wstringop-*`) are listed as needing a full build, and counted only with `--codegen`, which compiles at the project's own optimisation level.
+- It is a full compile with the project's own flags and optimisation level, its output thrown away, because the report is to say what the build would. `-fsyntax-only` is several times faster, but GCC then gives none of `-Wunused-function`, `-Wimplicit-fallthrough`, `-Walloc-zero` and many others, which would look free. The report is run now and then, not in a loop.
+- A few warnings are given only in a build with an option: GCC's `-Wnull-dereference` needs `-O2`. Without the option, they are listed under it, not counted.
+- A hit's name is not always the flag that turned it on: GCC calls what `-Wformat-signedness` finds `-Wformat=`. The flag behind such a hit is found by compiling its file again with fewer and fewer of them on.
+- A second build, with only the warnings that look free, checks that they add no hit.
 - Results are cached per translation unit, by its flags and the hash of its preprocessed text, so a second run only rebuilds what changed.
 - `--sample N` checks N translation units chosen by a fixed seed, for a first look at a large project. A sampled count is labelled as an estimate, and `next` never proposes a rung from a sample alone.
 

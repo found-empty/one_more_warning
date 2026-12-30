@@ -1,0 +1,50 @@
+# Which of GCC's warnings are never proposed, and which only some builds can count.
+
+# Warnings that state a fact about correct code rather than a problem in it.
+[facts]
+"-Wabi" = "says how the ABI changed, not that the code is wrong"
+"-Wabi-tag" = "says how the ABI changed, not that the code is wrong"
+"-Waggregate-return" = "reports every function returning a class"
+"-Winline" = "reports what the optimiser chose not to inline"
+"-Wc90-c99-compat" = "reports what C90 does not have"
+"-Wc99-c11-compat" = "reports what C99 does not have"
+"-Wdeclaration-after-statement" = "reports what C90 does not have"
+"-Wlong-long" = "reports what C90 and C++98 do not have"
+"-Wmultiple-inheritance" = "reports every use of a language feature"
+"-Wnamespaces" = "reports every use of a language feature"
+"-Wpadded" = "reports every padded struct"
+"-Wsystem-headers" = "reports other warnings in headers the project does not own"
+"-Wtemplates" = "reports every use of a language feature"
+"-Wtraditional" = "reports what C had no word for before 1989"
+"-Wtraditional-conversion" = "reports what C did differently before 1989"
+"-Wunsuffixed-float-constants" = "reports every plain floating-point constant"
+"-Wvirtual-inheritance" = "reports every use of a language feature"
+
+# Warnings GCC gives only in a build with an option: without it, no hit says nothing. `-O2` stands for that or more.
+[needs]
+"-O2" = [
+    "-Waggressive-loop-optimizations",
+    "-Warray-bounds",
+    "-Wclobbered",
+    "-Wdisabled-optimization",
+    "-Wmaybe-uninitialized",
+    "-Wnull-dereference",
+    "-Wreturn-local-addr",
+    "-Wstrict-aliasing",
+    "-Wstrict-overflow",
+    "-Wsuggest-attribute=cold",
+    "-Wsuggest-attribute=const",
+    "-Wsuggest-attribute=malloc",
+    "-Wsuggest-attribute=noreturn",
+    "-Wsuggest-attribute=pure",
+    "-Wsuggest-attribute=returns_nonnull",
+    "-Wsuggest-final-methods",
+    "-Wsuggest-final-types",
+]
+"-fanalyzer" = ["-Wanalyzer-*"]
+"-fstack-protector" = ["-Wstack-protector"]
+"-fstrict-flex-arrays" = ["-Wstrict-flex-arrays"]
+
+# Warnings for languages other than C and C++: GCC marks its own.
+[foreign]
+warnings = []

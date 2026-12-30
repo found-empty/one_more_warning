@@ -21,7 +21,7 @@ Nobody knows which of those to enable next, or what it would cost. A ratchet sto
 
 1. **Read what you have.** It reads the warning flags from your build and asks the compiler which warnings they actually enable.
 2. **Discover what you don't.** It asks the installed compiler for its full warning list (`g++ -Q --help=warnings`, `diagtool tree`) and works out what is still off. The list always comes from your compiler, never a hard-coded table, so it stays correct across versions.
-3. **Trial-build once with everything on.** Every diagnostic carries its warning name (`[-Wshadow]`, `C4100`), so a single build tells it how many hits each warning would produce, and where.
+3. **Trial-build once with everything on.** Every diagnostic carries its warning name (`[-Wshadow]`, `C4100`), so a single build tells it how many hits each warning would produce, and where. It compiles as your build does, optimisation included, so the counts are what your build would say. A second build checks that the warnings it calls free really add nothing.
 4. **Rank the candidates.** Warnings with zero hits are free: enable them today. The rest are ordered by value against the number of fixes needed.
 5. **Propose the next rung (planned).** When your build is clean, it suggests one warning, with the list of places to fix.
 6. **Hold the line (planned).** Every warning you have climbed is treated as an error from then on.
@@ -52,7 +52,7 @@ pip install git+https://github.com/found-empty/one_more_warning
 one-more-warning report      # what is on, what is off, what each would cost
 ```
 
-`--build` names the `compile_commands.json` when there are several, and `--exclude DIR` leaves out code that is not the project's. The exit status is 0 with an answer and 2 without one.
+`--build` names the `compile_commands.json` when there are several, and `--exclude DIR` leaves out code that is not the project's. The exit status is 0 with an answer and 2 without one. It takes about as long as two clean builds, and writes nothing into the project.
 
 ## Compilers
 

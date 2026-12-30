@@ -1,0 +1,53 @@
+# Which of Clang's warnings are never proposed, and which only some builds can count.
+
+# Warnings that state a fact about correct code rather than a problem in it. A name ending in `*` covers all that
+# begin so.
+[facts]
+"-Wabi" = "says how the ABI changed, not that the code is wrong"
+"-Wc++98-*" = "reports what C++98 does not have"
+"-Wdeclaration-after-statement" = "reports what C90 does not have"
+"-Wlong-long" = "reports what C90 and C++98 do not have"
+"-Wpre-c*-compat*" = "reports what an older standard does not have"
+"-Wpadded" = "reports every padded struct"
+"-Wpadded-bitfield" = "reports every padded struct"
+"-Wsystem-headers" = "reports other warnings in headers the project does not own"
+
+# Warnings Clang gives only in a build with an option: without it, no hit says nothing.
+[needs]
+"-Wframe-larger-than=" = ["-Wframe-larger-than"]
+"-Rpass" = ["-Wpass*"]
+
+# Warnings for languages other than C and C++, and for processors and programming models a project opts into.
+[foreign]
+warnings = [
+    "-Waarch64-*",
+    "-Wamdgpu-*",
+    "-Warc-*",
+    "-Wcompletion-handler",
+    "-Wcuda-*",
+    "-Wcustom-atomic-properties",
+    "-Wdeprecated-implementations",
+    "-Wdirect-ivar-access",
+    "-Wduplicate-method-*",
+    "-Wexplicit-ownership-type",
+    "-Whip-*",
+    "-Whlsl-*",
+    "-Widiomatic-parentheses",
+    "-Wimplicit-atomic-properties",
+    "-Wimplicit-retain-self",
+    "-Wmethod-signatures",
+    "-Wnvcc-*",
+    "-Wobjc-*",
+    "-Wopenacc-*",
+    "-Woverriding-method-mismatch",
+    "-Wpre-openmp-*",
+    "-Wreceiver-forward-class",
+    "-Wselector*",
+    "-Wsource-uses-openacc",
+    "-Wsource-uses-openmp",
+    "-Wspir-*",
+    "-Wstrict-potentially-direct-selector",
+    "-Wstrict-selector-match",
+    "-Wsuper-class-method-mismatch",
+    "-Wundeclared-selector",
+]
