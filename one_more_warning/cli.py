@@ -8,10 +8,11 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from one_more_warning import __version__, report
+from one_more_warning import __version__, report, state
 from one_more_warning.build import Build, BuildError, find, read
 from one_more_warning.compilers import CompilerError
-from one_more_warning.ladder import Ladder, climb, grouped
+from one_more_warning.ladder import Ladder, cheapest, climb, grouped
+from one_more_warning.state import StateError
 from one_more_warning.trial import Own
 
 # The exit statuses: there is an answer, or none.
@@ -22,7 +23,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
     options = _parser().parse_args(arguments)
     try:
         return int(options.run(options))
-    except (BuildError, CompilerError) as error:
+    except (BuildError, CompilerError, StateError) as error:
         print(f"one-more-warning: {error}", file=sys.stderr)
         return NO_ANSWER
 
@@ -33,7 +34,10 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"one-more-warning {__version__}")
     commands = parser.add_subparsers(required=True, metavar="COMMAND")
-    for name, run, summary in (("report", _report, "what is on, what is off, and what each warning would cost"),):
+    for name, run, summary in (
+        ("report", _report, "what is on, what is off, and what each warning would cost"),
+        ("next", _next, "the one warning to enable next, with every place to fix"),
+    ):
         command = commands.add_parser(name, help=summary, description=summary)
         command.set_defaults(run=run)
         command.add_argument("project", nargs="?", type=Path, default=Path(), help="the project's root folder")
@@ -68,10 +72,27 @@ def _ladders(options: argparse.Namespace, build: Build) -> list[Ladder]:
     if (folder := build.path.resolve().parent) != project:
         left_out.append(folder)
     own = Own(project, tuple(left_out))
-    return [climb(files, own, options.jobs) for files in grouped(build)]
+    decided = state.read(project)
+    return [climb(files, decided, own, options.jobs) for files in grouped(build)]
 
 
 def _report(options: argparse.Namespace) -> int:
     build = _build(options)
     print(report.ladders(_ladders(options, build), build), end="")
+    return GOOD
+
+
+def _next(options: argparse.Namespace) -> int:
+    build = _build(options)
+    ladders = _ladders(options, build)
+    if left_out := report.incomplete(ladders, build):
+        name, why = left_out[0]
+        raise BuildError(
+            f"{report.count(len(left_out), 'file')} could not be checked in full, so no count is right: {name}: {why}"
+        )
+    found = cheapest(ladders)
+    if found is None:
+        print("Nothing left to climb.")
+    else:
+        print(report.step(*found, options.project.resolve()), end="")
     return GOOD

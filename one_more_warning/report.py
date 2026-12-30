@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from pathlib import Path
 
 from one_more_warning.build import Build
-from one_more_warning.ladder import Ladder
+from one_more_warning.ladder import Ladder, Rung
+from one_more_warning.trial import Hit
 
 WIDTH = 100
 MOST_FAILURES = 5
 
 
 def count(number: int, one: str) -> str:
-    return f"{number:,} {one}" if number == 1 else f"{number:,} {one}s"
+    return f"{number:,} {one}" if number == 1 else f"{number:,} {one}{'es' if one.endswith('x') else 's'}"
 
 
 def ladders(found: Sequence[Ladder], build: Build) -> str:
@@ -72,3 +74,34 @@ def _not_counted(found: Sequence[Ladder], build: Build) -> list[str]:
 def incomplete(found: Sequence[Ladder], build: Build) -> list[tuple[str, str]]:
     """Each file that was not read or did not compile, with why."""
     return [*build.unread, *((str(file), error) for ladder in found for file, error in ladder.trial.failed)]
+
+
+def step(ladder: Ladder, rung: Rung, project: Path) -> str:
+    """`one-more-warning next`: the rung, how to climb it, and every place to fix."""
+    cost = f"{count(len(rung.hits), 'fix')} in {count(rung.files, 'file')}" if rung.hits else "nothing to fix"
+    lines = [f"Next: {rung.warning} ({cost})", f"On: {ladder.files.name}"]
+    if rung.brings:
+        lines.append(f"It also turns on: {'  '.join(rung.brings)}")
+    if rung.hits:
+        lines += ["", *(_place(hit, project) for hit in rung.hits)]
+    lines += [
+        "",
+        f"Enable it with -Werror={rung.warning.removeprefix('-W')}, then record it in .one-more-warning.toml:",
+        "",
+        "  [[climbed]]",
+        f'  warning = "{rung.warning}"',
+        f'  compiler = "{ladder.files.compiler.kind}"',
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def _shown(file: Path, project: Path) -> Path:
+    """`file` as the reports name it: from the project's root when it is in it."""
+    resolved = file.resolve()
+    return resolved.relative_to(project) if resolved.is_relative_to(project) else resolved
+
+
+def _place(hit: Hit, project: Path) -> str:
+    file = _shown(hit.file, project)
+    where = f"{file}:{hit.line}:{hit.column}" if hit.line else str(file)
+    return f"  {where}: {hit.text} [{hit.warning}]"

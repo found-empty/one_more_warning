@@ -19,7 +19,7 @@ from one_more_warning.build import Build, Unit
 from one_more_warning.causes import Causes
 from one_more_warning.cli import main
 from one_more_warning.compilers import Compiler, Policy, Warnings, run
-from one_more_warning.ladder import Files, Ladder, Rung
+from one_more_warning.ladder import Files, Ladder, Rung, cheapest
 from one_more_warning.trial import Hit, Own, Trial, Trials, parse
 from tests.support import CLANGXX, GCC, GXX, ProjectTestCase, section
 
@@ -236,6 +236,19 @@ class ReportTest(CommandTestCase):
                 files = {str(path.relative_to(self.root)) for path in self.root.rglob("*") if path.is_file()}
                 self.assertEqual(files, {"a.cpp", "build/compile_commands.json"})
 
+    def test_what_is_settled_is_in_no_list(self) -> None:
+        self.write({"a.cpp": SHADOW + "enum X { x }; enum Y { y }; bool b = x == y;\n"})
+        self.commands([GXX, "../a.cpp"])
+        self.write(
+            {
+                ".one-more-warning.toml": '[[climbed]]\nwarning = "-Wshadow"\ncompiler = "gcc"\n'
+                '[[declined]]\nwarning = "-Wenum-compare"\nreason = "a test"\n'
+            }
+        )
+        found = self.report().split()
+        self.assertNotIn("-Wshadow", found)
+        self.assertNotIn("-Wenum-compare", found)
+
     def test_a_build_can_be_named_and_the_jobs_set(self) -> None:
         self.write({"a.cpp": SHADOW})
         self.commands([GXX, "../a.cpp"], folder="one")
@@ -292,6 +305,25 @@ class TextTest(unittest.TestCase):
             with self.subTest(failed=failed):
                 found = report.ladders([self.ladder(failed=failed)], self.BUILD)
                 self.assertTrue(found.endswith(end), found)
+
+    def test_a_step_in_full(self) -> None:
+        rung = replace(self.COSTLY, brings=("-Wb", "-Wc"))
+        found = report.step(self.ladder(rung), rung, Path("/p"))
+        self.assertEqual(
+            found.partition("\n\nEnable")[0],
+            "Next: -Wa (2 fixes in 2 files)\n"
+            "On: g++ 1.2, C++\n"
+            "It also turns on: -Wb  -Wc\n"
+            "\n"
+            "  a.cpp: all of it [-Wb]\n"
+            "  /q/b.cpp:2:3: x [-Wa]",
+        )
+
+    def test_the_cheapest_rung_is_found_on_any_ladder(self) -> None:
+        free = Rung("-Wz", ())
+        first, second = self.ladder(self.COSTLY), self.ladder(free)
+        self.assertEqual(cheapest([first, second]), (second, free))
+        self.assertIsNone(cheapest([self.ladder()]))
 
 
 class OutputTest(unittest.TestCase):
@@ -386,6 +418,7 @@ class CommandLineTest(CommandTestCase):
 
     def test_the_help(self) -> None:
         report_is = "what is on, what is off, and what each warning would cost"
+        next_is = "the one warning to enable next, with every place to fix"
         project = (
             "positional arguments: project the project's root folder options: -h, --help show this help message and"
         )
@@ -395,19 +428,21 @@ class CommandLineTest(CommandTestCase):
             (
                 0,
                 "usage: one-more-warning [-h] [--version] COMMAND ... Propose the next compiler warning to enable. "
-                f"positional arguments: COMMAND report {report_is} "
+                f"positional arguments: COMMAND report {report_is} next {next_is} "
                 "options: -h, --help show this help message and exit --version show program's version number and exit",
                 "",
             ),
         )
-        code, out, _ = self.said("report", "--help")
-        self.assertEqual(code, 0)
-        self.assertEqual(
-            # Python 3.12 repeats the value's name after each spelling.
-            out.replace("--jobs JOBS, -j JOBS", "--jobs, -j JOBS"),
-            f"usage: one-more-warning report [-h] [--build PATH] [--exclude DIR] [--jobs JOBS] [project] {report_is} "
-            f"{project} {build} --exclude DIR code that is not the project's --jobs, -j JOBS files to check at once",
-        )
+        for name, summary in (("report", report_is), ("next", next_is)):
+            code, out, _ = self.said(name, "--help")
+            self.assertEqual(code, 0)
+            self.assertEqual(
+                # Python 3.12 repeats the value's name after each spelling.
+                out.replace("--jobs JOBS, -j JOBS", "--jobs, -j JOBS"),
+                f"usage: one-more-warning {name} [-h] [--build PATH] [--exclude DIR] [--jobs JOBS] [project] {summary} "
+                f"{project} {build} --exclude DIR code that is not the project's "
+                "--jobs, -j JOBS files to check at once",
+            )
 
     def test_the_version(self) -> None:
         out = io.StringIO()
