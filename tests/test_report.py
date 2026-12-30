@@ -419,6 +419,7 @@ class CommandLineTest(CommandTestCase):
     def test_the_help(self) -> None:
         report_is = "what is on, what is off, and what each warning would cost"
         next_is = "the one warning to enable next, with every place to fix"
+        check_is = "fail unless every climbed warning is on, and an error, in every file"
         project = (
             "positional arguments: project the project's root folder options: -h, --help show this help message and"
         )
@@ -428,7 +429,7 @@ class CommandLineTest(CommandTestCase):
             (
                 0,
                 "usage: one-more-warning [-h] [--version] COMMAND ... Propose the next compiler warning to enable. "
-                f"positional arguments: COMMAND report {report_is} next {next_is} "
+                f"positional arguments: COMMAND report {report_is} next {next_is} check {check_is} "
                 "options: -h, --help show this help message and exit --version show program's version number and exit",
                 "",
             ),
@@ -443,6 +444,10 @@ class CommandLineTest(CommandTestCase):
                 f"{project} {build} --exclude DIR code that is not the project's "
                 "--jobs, -j JOBS files to check at once",
             )
+
+    def test_check_runs_no_trial_so_it_takes_no_option_of_one(self) -> None:
+        usage = "usage: one-more-warning check [-h] [--build PATH] [project] fail unless every climbed warning is on"
+        self.assertTrue(self.said("check", "--help")[1].startswith(usage))
 
     def test_the_version(self) -> None:
         out = io.StringIO()

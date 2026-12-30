@@ -1,6 +1,6 @@
 # One More Warning design
 
-Status: the first part is built: `report` and `next`, for GCC and Clang. "Not built yet" lists the rest. Each decision gives its reason.
+Status: the first version is built: `report`, `next` and `check`, for GCC and Clang. "Not built yet" lists the rest. Each decision gives its reason.
 
 ## Decided
 
@@ -8,8 +8,7 @@ Status: the first part is built: `report` and `next`, for GCC and Clang. "Not bu
 
 ## Not built yet
 
-- Everything taken from emptyproof ("On emptyproof"): silences, code roles, the compilers CI uses, and whether CI makes warnings errors. `--exclude` names the code that is not the project's until then.
-- `check` ("Hold the line").
+- Everything taken from emptyproof ("On emptyproof"): silences, code roles, the compilers CI uses, and whether CI makes warnings errors. `--exclude` names the code that is not the project's until then. `check` reads the local build only.
 - `--sample` and the cache ("Trial builds").
 - MSVC.
 

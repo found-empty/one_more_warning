@@ -11,12 +11,13 @@ from pathlib import Path
 from one_more_warning import __version__, report, state
 from one_more_warning.build import Build, BuildError, find, read
 from one_more_warning.compilers import CompilerError
+from one_more_warning.held import hold
 from one_more_warning.ladder import Ladder, cheapest, climb, grouped
 from one_more_warning.state import StateError
 from one_more_warning.trial import Own
 
-# The exit statuses: there is an answer, or none.
-GOOD, NO_ANSWER = 0, 2
+# The exit statuses: the answer is good, it is bad, or there is none.
+GOOD, BAD, NO_ANSWER = 0, 1, 2
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
@@ -37,6 +38,7 @@ def _parser() -> argparse.ArgumentParser:
     for name, run, summary in (
         ("report", _report, "what is on, what is off, and what each warning would cost"),
         ("next", _next, "the one warning to enable next, with every place to fix"),
+        ("check", _check, "fail unless every climbed warning is on, and an error, in every file"),
     ):
         command = commands.add_parser(name, help=summary, description=summary)
         command.set_defaults(run=run)
@@ -44,14 +46,15 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument(
             "--build", type=Path, metavar="PATH", help="the compile_commands.json to read, or the folder with it"
         )
-        command.add_argument(
-            "--exclude",
-            action="append",
-            default=[],
-            metavar="DIR",
-            help="code that is not the project's",
-        )
-        command.add_argument("--jobs", "-j", type=_jobs, default=os.cpu_count() or 1, help="files to check at once")
+        if run is not _check:
+            command.add_argument(
+                "--exclude",
+                action="append",
+                default=[],
+                metavar="DIR",
+                help="code that is not the project's",
+            )
+            command.add_argument("--jobs", "-j", type=_jobs, default=os.cpu_count() or 1, help="files to check at once")
     return parser
 
 
@@ -96,3 +99,18 @@ def _next(options: argparse.Namespace) -> int:
     else:
         print(report.step(*found, options.project.resolve()), end="")
     return GOOD
+
+
+def _check(options: argparse.Namespace) -> int:
+    decided = state.read(options.project)
+    if not decided.climbed:
+        raise StateError(f"{state.STATE_FILE} has no climbed warning to check")
+    build = _build(options)
+    if build.unread:
+        name, why = build.unread[0]
+        raise BuildError(f"{report.count(len(build.unread), 'file')} cannot be checked: {name}: {why}")
+    held = hold(grouped(build), decided)
+    print(report.line_held(held, options.project.resolve()), end="")
+    if held.slips:
+        return BAD
+    return GOOD if held.held else NO_ANSWER
