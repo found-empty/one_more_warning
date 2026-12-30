@@ -1,0 +1,4 @@
+1a.cpp:1:2: warning: x [-Wshadow]
+cc1plus: warning: y [-Wmissing-include-dirs]
+a.cpp:3:4: error: z [-Werror,-Wvla]
+b.h:5: fatal error: gone

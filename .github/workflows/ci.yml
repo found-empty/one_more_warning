@@ -63,8 +63,26 @@ jobs:
           python-version: ${{ matrix.python }}
           requirements: test
 
+      # diagtool, which lists Clang's warnings, is in clang-tools.
+      - name: Install the compilers the tests run
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes g++ clang clang-tools
+          g++ --version && clang++ --version
+
       - name: Test
         run: python -X dev -W error -m pytest -n auto --timeout=300
+
+      # The package as a user installs it, with its data files.
+      - name: Run the installed command
+        run: |
+          python -m pip install .
+          mkdir "$RUNNER_TEMP/project"
+          cd "$RUNNER_TEMP/project"
+          echo 'int f(int x) { { int x = 1; (void)x; } return x; }' > a.cpp
+          echo '[{"directory": ".", "file": "a.cpp", "command": "g++ -c a.cpp"}]' > compile_commands.json
+          one-more-warning report | tee report.txt
+          grep -E '^  -Wshadow +1 +1$' report.txt
 
   coverage:
     name: coverage
@@ -77,6 +95,13 @@ jobs:
       - uses: ./.github/actions/setup-python-deps
         with:
           requirements: test
+
+      # diagtool, which lists Clang's warnings, is in clang-tools.
+      - name: Install the compilers the tests run
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes g++ clang clang-tools
+          g++ --version && clang++ --version
 
       - name: Measure line and branch coverage
         run: |
@@ -96,6 +121,13 @@ jobs:
         with:
           requirements: mutation
 
+      # diagtool, which lists Clang's warnings, is in clang-tools.
+      - name: Install the compilers the tests run
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes g++ clang clang-tools
+          g++ --version && clang++ --version
+
       # Every mutant, not only the changed functions': the package is small. mutmut exits 0 whatever survives.
       - name: Mutate
         run: |
@@ -103,6 +135,7 @@ jobs:
           mutmut results
           test -z "$(mutmut results)"
 
+  # macOS's own g++ and clang++ are Apple's Clang, which has no diagtool: Homebrew's GCC and LLVM are tested.
   test-macos:
     name: tests (macOS)
     runs-on: macos-latest
@@ -114,6 +147,11 @@ jobs:
       - uses: ./.github/actions/setup-python-deps
         with:
           requirements: test
+
+      - name: Install the compilers the tests run
+        run: |
+          brew install gcc llvm
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
 
       - name: Test
         run: python -X dev -W error -m pytest -n auto --timeout=300
@@ -149,7 +187,7 @@ jobs:
 
       - name: Check the syntax and the schemas
         run: |
-          taplo check pyproject.toml
+          taplo check pyproject.toml "one_more_warning/**/*.toml"
           validate-pyproject pyproject.toml
           check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml
 

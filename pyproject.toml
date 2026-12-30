@@ -13,6 +13,7 @@ license = "Unlicense"
 license-files = ["LICENSE"]
 classifiers = [
     "Development Status :: 3 - Alpha",
+    "Environment :: Console",
     "Intended Audience :: Developers",
     "Programming Language :: C",
     "Programming Language :: C++",
@@ -28,11 +29,17 @@ dependencies = []
 Homepage = "https://github.com/found-empty/one_more_warning"
 Issues = "https://github.com/found-empty/one_more_warning/issues"
 
+[project.scripts]
+one-more-warning = "one_more_warning.cli:main"
+
 [tool.setuptools.dynamic]
 version = { attr = "one_more_warning.__version__" }
 
 [tool.setuptools.packages.find]
 include = ["one_more_warning*"]
+
+[tool.setuptools.package-data]
+one_more_warning = ["policy/*.toml"]
 
 [tool.ruff]
 line-length = 120
@@ -40,6 +47,8 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "FA", "I", "B", "BLE", "C4", "PIE", "RET", "S", "SIM", "UP", "RUF"]
+# The tool runs the compilers a project names, with argument lists and no shell, which is all that S603 reports.
+ignore = ["S603"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
