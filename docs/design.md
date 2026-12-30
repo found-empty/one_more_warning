@@ -1,0 +1,74 @@
+# One More Warning design
+
+Status: initial design, for review. Nothing here is built yet. Each decision gives its reason; the ones marked **to review** are proposals the README left open.
+
+## Decided
+
+- **Single rungs.** One warning is the unit of progress, as the README's "Small steps" says. The number a project quotes is the rungs it has climbed. Named levels may come later, derived from rungs, never as the mechanism.
+
+## Proposed
+
+### Stack
+
+Python 3.10+, packaged for `pip install one-more-warning`, with emptyproof's gates: ruff, mypy strict, pytest with branch coverage, mutation testing, and emptyproof itself on CI. It depends on emptyproof (see "On emptyproof") and nothing else; the compilers are run as programs.
+
+### On emptyproof
+
+Much of what One More Warning needs to know about a project, emptyproof reads already. One More Warning calls emptyproof's public API ([found-empty/emptyproof#975](https://github.com/found-empty/emptyproof/issues/975)) for it, rather than keeping a second copy:
+
+- **Silences** of a warning: pragmas, `-Wno-` flags on one target, NOLINT-style markers ("No silent climbing").
+- **Code roles:** which files are vendored, test, example or product ("Hold the line").
+- **The compilers CI builds with,** per job ("Compilers").
+- **Warning flags in the build files,** per target and compiler, and whether CI makes warnings errors ("What a project's build is", "Hold the line").
+
+What only One More Warning does is its own: trial builds, counting each warning's hits, ranking, and the ladder.
+
+### What a project's build is (**to review**)
+
+The build is read through `compile_commands.json`, which CMake (`CMAKE_EXPORT_COMPILE_COMMANDS`) and Meson write, and Bear records for any other build. It names every translation unit with its exact flags, so the tool needs no knowledge of each build system and never edits build files. A project without one is told how to make it, and the tool stops.
+
+`compile_commands.json` describes one configured build, on one compiler. emptyproof's reading of the build files and CI adds the rest: the flags other compilers' branches set (`if(MSVC)`, a Meson `get_id()` test) and the flags CI passes. The two are compared: a warning enabled locally but not in CI's builds is not held (see "Hold the line").
+
+### The state file
+
+`.one-more-warning.toml` in the repository holds what the project has decided:
+
+- the rungs climbed, in order, each with the compiler it was climbed on;
+- warnings declined, each with its written reason;
+- the baseline suppression count when each rung was climbed (see "No silent climbing").
+
+`next` writes nothing; the project adds the rung when it lands the fixes. Climbed warnings still have to be enabled in the build: `check` verifies that, from `compile_commands.json`.
+
+### Trial builds (**to review**)
+
+One trial build per compiler, with every warning that is still off enabled at once:
+
+- `-fsyntax-only` by default, which is fast and enough for most front-end warnings.
+- Warnings that need the optimiser or code generation (GCC's `-Wnull-dereference`, `-Wmaybe-uninitialized`, `-Wstringop-*`) are listed as needing a full build, and counted only with `--codegen`, which compiles at the project's own optimisation level.
+- Results are cached per translation unit, by its flags and the hash of its preprocessed text, so a second run only rebuilds what changed.
+- `--sample N` checks N translation units chosen by a fixed seed, for a first look at a large project. A sampled count is labelled as an estimate, and `next` never proposes a rung from a sample alone.
+
+### Ranking
+
+Free rungs (zero hits) first, then by hits, fewest first. Value is not judged by the tool beyond the default skip list ("facts, not problems": `-Wpadded`, `-Wabi`, `-Wsystem-headers` and the like), which lives in a data file per compiler so it can be reviewed and overridden.
+
+### Hold the line
+
+`check` fails when a climbed warning is off in any translation unit, or would be reported without being an error (`-Werror=<warning>` or global `-Werror`). It checks CI's builds too, by emptyproof's warnings-as-errors answer for each compiler: a rung held only locally is not held.
+
+Hits in system headers, and in code emptyproof's roles name vendored (outside the repository, or inside it, such as `third_party/`), are not counted.
+
+emptyproof could check the same from its side, reading `.one-more-warning.toml` (listed in #975 for later).
+
+### No silent climbing
+
+A rung counts only if suppressions of that warning (`#pragma GCC diagnostic ignored "-Wshadow"`, `-Wno-shadow` on one target, `NOLINT`-style markers) did not rise while it was climbed. The count comes from emptyproof's silences (`emptyproof.api.silences`, [found-empty/emptyproof#974](https://github.com/found-empty/emptyproof/issues/974)), the same function behind Found Silent, filtered to that warning.
+
+### Compilers
+
+GCC and Clang first. Which compilers a project uses comes from emptyproof's reading of CI (matrix entries, toolchain setup, presets), so a trial runs on each compiler CI builds with. Each warning list comes from the installed compiler every run (`g++ -Q --help=warnings`, Clang's `-Weverything` with `diagtool tree`), never a table in the code. MSVC later, with a table built from Microsoft's documentation, because it cannot list its own warnings.
+
+## Not decided yet
+
+- How a project with several compilers climbs: one ladder per compiler, or one shared ladder where a rung counts once every compiler has it.
+- clang-tidy and other analyzers as ladders of their own.
