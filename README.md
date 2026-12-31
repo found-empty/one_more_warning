@@ -68,6 +68,18 @@ warning = "-Wfloat-equal"
 reason = "The geometry code compares exact values on purpose."
 ```
 
+What the project has decided goes in `.one-more-warning.toml`, at its root:
+
+```toml
+[[climbed]]
+warning = "-Wshadow"
+compiler = "gcc"
+
+[[declined]]
+warning = "-Wfloat-equal"
+reason = "The geometry code compares exact values on purpose."
+```
+
 ## Compilers
 
 | Compiler | Warning discovery | Status |
