@@ -50,6 +50,11 @@ class Files:
         return frozenset.union(*(each.unsaid for _, each in self.asked)) - self.off
 
     @property
+    def known(self) -> frozenset[str]:
+        """Every warning the compiler has for this language."""
+        return frozenset.union(*(each.on | each.off | each.unsaid | each.valued for _, each in self.asked))
+
+    @property
     def valued(self) -> frozenset[str]:
         return frozenset.union(*(each.valued for _, each in self.asked)) - self.off
 

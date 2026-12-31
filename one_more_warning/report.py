@@ -6,6 +6,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from one_more_warning.build import Build
+from one_more_warning.held import Held
 from one_more_warning.ladder import Ladder, Rung
 from one_more_warning.trial import Hit
 
@@ -105,3 +106,19 @@ def _place(hit: Hit, project: Path) -> str:
     file = _shown(hit.file, project)
     where = f"{file}:{hit.line}:{hit.column}" if hit.line else str(file)
     return f"  {where}: {hit.text} [{hit.warning}]"
+
+
+def line_held(held: Held, project: Path) -> str:
+    """`one-more-warning check`."""
+    lines = [f"held: {each.warning} ({each.compiler})" for each in held.held]
+    for slip in held.slips:
+        lines.append(
+            f"SLIPPED: {slip.warning} is {slip.problem} in {count(len(slip.where), 'file')}, {slip.files.name}"
+        )
+        lines += [f"  {_shown(file, project)}" for file in slip.where[:MOST_FAILURES]]
+        if len(slip.where) > MOST_FAILURES:
+            lines.append(f"  and {len(slip.where) - MOST_FAILURES} more")
+    lines += [
+        f"not checked: {each.warning}, which this build's {each.compiler} files do not have" for each in held.unchecked
+    ]
+    return "\n".join(lines) + "\n"

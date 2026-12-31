@@ -6,7 +6,7 @@ One More Warning finds the compiler warnings your project doesn't have enabled y
 
 Part of [Found Empty](https://found-empty.com), a family of tools that check whether a project's safety gates actually do anything.
 
-> **Status: early.** `report` and `next` work with GCC and Clang; `check` is to come. Nothing is released yet. What is still to come is in the [design](docs/design.md) and the issues.
+> **Status: early.** `report`, `next` and `check` work with GCC and Clang. Nothing is released yet. What is still to come is in the [design](docs/design.md) and the issues.
 
 ## Why
 
@@ -24,7 +24,7 @@ Nobody knows which of those to enable next, or what it would cost. A ratchet sto
 3. **Trial-build once with everything on.** Every diagnostic carries its warning name (`[-Wshadow]`, `C4100`), so a single build tells it how many hits each warning would produce, and where. It compiles as your build does, optimisation included, so the counts are what your build would say. A second build checks that the warnings it calls free really add nothing.
 4. **Rank the candidates.** Warnings with zero hits are free: enable them today. The rest are ordered by value against the number of fixes needed.
 5. **Propose the next rung.** When your build is clean, it suggests one warning, with the list of places to fix.
-6. **Hold the line (planned).** Every warning you have climbed is treated as an error from then on.
+6. **Hold the line.** Every warning you have climbed is treated as an error from then on.
 
 ## Example (illustrative)
 
@@ -51,9 +51,22 @@ pip install git+https://github.com/found-empty/one_more_warning
 
 one-more-warning report      # what is on, what is off, what each would cost
 one-more-warning next        # the single next warning to enable, with its fixes
+one-more-warning check       # CI mode: fail if a climbed warning is off, or not an error
 ```
 
-`--build` names the `compile_commands.json` when there are several, and `--exclude DIR` leaves out code that is not the project's. The exit status is 0 with an answer and 2 without one. It takes about as long as two clean builds, and writes nothing into the project.
+`--build` names the `compile_commands.json` when there are several, and `--exclude DIR` leaves out code that is not the project's. The exit status is 0 for a good answer, 1 for a bad one and 2 for none. `report` and `next` take about as long as two clean builds, and write nothing into the project.
+
+What the project has decided goes in `.one-more-warning.toml`, at its root:
+
+```toml
+[[climbed]]
+warning = "-Wshadow"
+compiler = "gcc"
+
+[[declined]]
+warning = "-Wfloat-equal"
+reason = "The geometry code compares exact values on purpose."
+```
 
 What the project has decided goes in `.one-more-warning.toml`, at its root:
 

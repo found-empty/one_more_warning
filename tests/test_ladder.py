@@ -1,9 +1,9 @@
-"""`next`, with the state file it reads."""
+"""`next` and `check`, with the state file they read."""
 
 from __future__ import annotations
 
 from one_more_warning.state import Climbed, State, StateError, read
-from tests.support import CLANGXX, GXX
+from tests.support import CLANGXX, GCC, GXX
 from tests.test_report import CAST, SHADOW, CommandTestCase
 
 
@@ -109,4 +109,93 @@ class NextTest(CommandTestCase):
                 "one-more-warning: 1 file could not be checked in full, so no count is right: "
                 f"{self.root}/a.cpp: none.h: No such file or directory\n",
             ),
+        )
+
+
+class CheckTest(CommandTestCase):
+    def check(self, *climbed: tuple[str, str]) -> tuple[int, str, str]:
+        self.write(
+            {
+                ".one-more-warning.toml": "".join(
+                    f'[[climbed]]\nwarning = "{warning}"\ncompiler = "{compiler}"\n' for warning, compiler in climbed
+                )
+            }
+        )
+        return self.run_it("check")
+
+    def test_a_warning_that_is_an_error_everywhere_is_held(self) -> None:
+        for flags in (["-Werror=shadow"], ["-Wshadow", "-Werror"]):
+            for compiler, kind in ((GXX, "gcc"), (CLANGXX, "clang")):
+                with self.subTest(flags=flags, compiler=compiler):
+                    self.commands([compiler, *flags, "../a.cpp"], [compiler, *flags, "../b.cpp"])
+                    self.assertEqual(self.check(("-Wshadow", kind)), (0, f"held: -Wshadow ({kind})\n", ""))
+
+    def test_one_that_is_off_in_a_file_has_slipped(self) -> None:
+        self.commands([GXX, "-Werror=shadow", "../a.cpp"], *([GXX, f"../{number}.cpp"] for number in range(6)))
+        status, out, _ = self.check(("-Wshadow", "gcc"))
+        self.assertEqual(status, 1)
+        self.assertRegex(out, r"^SLIPPED: -Wshadow is off in 6 files, .*, C\+\+\n  0\.cpp\n  1\.cpp\n")
+        self.assertTrue(out.endswith("\n  4.cpp\n  and 1 more\n"), out)
+
+    def test_every_one_that_slipped_is_named(self) -> None:
+        self.commands(*([GXX, f"../{number}.cpp"] for number in range(5)))
+        status, out, _ = self.check(("-Wshadow", "gcc"), ("-Wundef", "gcc"))
+        self.assertEqual((status, out.count("SLIPPED: -Wshadow "), out.count("SLIPPED: -Wundef ")), (1, 1, 1))
+        self.assertTrue(out.endswith("\n  4.cpp\n"), out)
+
+    def test_a_file_outside_the_project_is_named_in_full(self) -> None:
+        self.commands([GXX, "/elsewhere/a.cpp"])
+        self.assertTrue(self.check(("-Wshadow", "gcc"))[1].endswith("\n  /elsewhere/a.cpp\n"))
+
+    def test_one_that_fails_nothing_has_slipped(self) -> None:
+        self.commands([GXX, "-Wshadow", "../a.cpp"], [GXX, "-Werror=shadow", "../b.cpp"])
+        status, out, _ = self.check(("-Wshadow", "gcc"))
+        self.assertEqual(status, 1)
+        self.assertRegex(out, r"^SLIPPED: -Wshadow is not an error in 1 file, .*\n  a\.cpp\n$")
+
+    def test_one_the_build_s_compilers_lack_is_not_checked(self) -> None:
+        self.commands([GXX, "-Werror=shadow", "../a.cpp"], [GCC, "-Werror=shadow", "../b.c"])
+        climbed = (("-Wshadow", "gcc"), ("-Wshadow", "clang"), ("-Wnonsense", "gcc"))
+        self.assertEqual(
+            self.check(*climbed),
+            (
+                0,
+                "held: -Wshadow (gcc)\n"
+                "not checked: -Wshadow, which this build's clang files do not have\n"
+                "not checked: -Wnonsense, which this build's gcc files do not have\n",
+                "",
+            ),
+        )
+        self.assertEqual(self.check(*climbed[1:])[0], 2)
+
+    def test_one_that_gcc_lists_in_its_own_way_is_held_or_not_like_any(self) -> None:
+        for warning in ("-Wall", "-Wimplicit-fallthrough", "-Wformat", "-Wextra-semi"):
+            with self.subTest(warning=warning):
+                self.commands([GXX, f"-Werror={warning.removeprefix('-W')}", "../a.cpp"])
+                self.assertEqual(self.check((warning, "gcc")), (0, f"held: {warning} (gcc)\n", ""))
+        # Ubuntu's GCC turns -Wformat on by itself, Homebrew's does not.
+        self.commands([GXX, "-Wformat", "../a.cpp"])
+        for warning, problem in (
+            ("-Wall", "off"),
+            ("-Wstack-usage", "off"),
+            ("-Wformat", "not an error"),
+            ("-Wextra-semi", "not said to be on"),
+        ):
+            with self.subTest(warning=warning):
+                status, out, _ = self.check((warning, "gcc"))
+                self.assertEqual((status, out.partition(" in ")[0]), (1, f"SLIPPED: {warning} is {problem}"))
+
+    def test_one_for_a_single_language_is_held_in_that_one(self) -> None:
+        self.commands([GXX, "-Werror=old-style-cast", "../a.cpp"], [GCC, "../b.c"])
+        self.assertEqual(self.check(("-Wold-style-cast", "gcc")), (0, "held: -Wold-style-cast (gcc)\n", ""))
+
+    def test_nothing_to_check_or_a_file_not_read_is_no_answer(self) -> None:
+        self.assertEqual(
+            self.run_it("check"),
+            (2, "", "one-more-warning: .one-more-warning.toml has no climbed warning to check\n"),
+        )
+        self.commands([GXX, "@flags", "../a.cpp"])
+        self.assertEqual(
+            self.check(("-Wshadow", "gcc")),
+            (2, "", "one-more-warning: 1 file cannot be checked: ../a.cpp: its flags are in a response file\n"),
         )
