@@ -121,7 +121,7 @@ class CheckTest(CommandTestCase):
                 )
             }
         )
-        return self.run_it("check")
+        return self.run_it("check", "--local")
 
     def test_a_warning_that_is_an_error_everywhere_is_held(self) -> None:
         for flags in (["-Werror=shadow"], ["-Wshadow", "-Werror"]):

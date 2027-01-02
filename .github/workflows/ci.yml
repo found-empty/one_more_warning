@@ -42,6 +42,7 @@ jobs:
       - uses: ./.github/actions/setup-python-deps
         with:
           requirements: typing
+          package: true
 
       - name: Type check strictly
         run: mypy
@@ -62,6 +63,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           requirements: test
+          package: true
 
       # diagtool, which lists Clang's warnings, is in clang-tools.
       - name: Install the compilers the tests run
@@ -95,6 +97,7 @@ jobs:
       - uses: ./.github/actions/setup-python-deps
         with:
           requirements: test
+          package: true
 
       # diagtool, which lists Clang's warnings, is in clang-tools.
       - name: Install the compilers the tests run
@@ -120,6 +123,7 @@ jobs:
       - uses: ./.github/actions/setup-python-deps
         with:
           requirements: mutation
+          package: true
 
       # diagtool, which lists Clang's warnings, is in clang-tools.
       - name: Install the compilers the tests run
@@ -147,6 +151,7 @@ jobs:
       - uses: ./.github/actions/setup-python-deps
         with:
           requirements: test
+          package: true
 
       - name: Install the compilers the tests run
         run: |
@@ -265,7 +270,8 @@ jobs:
         with:
           requirements: audit
 
-      # The package has no dependencies; these are the tools CI installs.
+      # These are the tools CI installs. Not audited: emptyproof, the package's one dependency, pinned to a commit
+      # and on no index to audit against, and the two packages it needs in turn (PyYAML, pathspec).
       - name: Audit the tools CI installs
         run: |
           requirements=()

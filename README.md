@@ -54,7 +54,7 @@ one-more-warning next        # the single next warning to enable, with its fixes
 one-more-warning check       # CI mode: fail if a climbed warning is off, or not an error
 ```
 
-`--build` names the `compile_commands.json` when there are several, and `--exclude DIR` leaves out code that is not the project's. The exit status is 0 for a good answer, 1 for a bad one and 2 for none. `report` and `next` take about as long as two clean builds, and write nothing into the project.
+`--build` names the `compile_commands.json` when there are several, and `--exclude DIR` leaves out code that is not the project's. `check` also reads the project's build files and CI configuration, through [emptyproof](https://github.com/found-empty/emptyproof), and says whether CI's builds make each climbed warning an error. That reading is new: it fails `check` only with `--ci`, and `check --local` leaves it out. The exit status is 0 for a good answer, 1 for a bad one and 2 for none. `report` and `next` take about as long as two clean builds, and write nothing into the project.
 
 What the project has decided goes in `.one-more-warning.toml`, at its root:
 
