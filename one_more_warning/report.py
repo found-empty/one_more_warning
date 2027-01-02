@@ -6,6 +6,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from one_more_warning.build import Build
+from one_more_warning.ci import CiHeld
 from one_more_warning.held import Held
 from one_more_warning.ladder import Ladder, Rung
 from one_more_warning.trial import Hit
@@ -122,3 +123,18 @@ def line_held(held: Held, project: Path) -> str:
         f"not checked: {each.warning}, which this build's {each.compiler} files do not have" for each in held.unchecked
     ]
     return "\n".join(lines) + "\n"
+
+
+def line_held_in_ci(held: CiHeld, counted: bool, unread: str) -> str:
+    """What `one-more-warning check` says of CI's builds: `unread` is why they could not be read, and `counted`
+    whether what is found counts towards the result."""
+    lines = [f"held in CI: {each.warning} ({each.compiler})" for each in held.held]
+    lines += [
+        f"SLIPPED in CI: {slip.climbed.warning} is {slip.problem} in CI's {slip.compiler} builds of {slip.language}"
+        for slip in held.slips
+    ]
+    lines += [f"not known in CI: {each.warning} ({each.compiler}): {why}" for each, why in held.unknown]
+    lines += [f"not known in CI: {unread}"] * bool(unread)
+    if not counted and len(lines) > len(held.held):
+        lines.append("CI's builds are not counted: --ci fails on them too")
+    return "".join(f"{line}\n" for line in lines)

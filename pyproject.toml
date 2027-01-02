@@ -23,7 +23,8 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Quality Assurance",
 ]
-dependencies = []
+# emptyproof has no release yet: one commit of its main branch, moved when the API read here changes (docs/design.md).
+dependencies = ["emptyproof @ git+https://github.com/found-empty/emptyproof@3bf93950486c9001d02460796f5bd1956351e110"]
 
 [project.urls]
 Homepage = "https://github.com/found-empty/one_more_warning"

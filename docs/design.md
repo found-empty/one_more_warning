@@ -5,10 +5,12 @@ Status: the first version is built: `report`, `next` and `check`, for GCC and Cl
 ## Decided
 
 - **Single rungs.** One warning is the unit of progress, as the README's "Small steps" says. The number a project quotes is the rungs it has climbed. Named levels may come later, derived from rungs, never as the mechanism.
+- **What is found of CI's builds is said, and counts only with `--ci` (2027-01-02).** emptyproof's reading of CI still gives wrong answers in ordinary projects ([emptyproof #1046](https://github.com/found-empty/emptyproof/issues/1046) to [#1049](https://github.com/found-empty/emptyproof/issues/1049)), and a wrong slip fails a project's CI. `check` fails on the local build by default; `--ci` is to become the default once those are fixed. ([#18](https://github.com/found-empty/one_more_warning/issues/18))
+- **emptyproof at one commit (2027-01-02).** Until emptyproof's first release, One More Warning pins one commit of its `main` branch by its full id, as Found Silent does, and moves the pin when the API it reads changes. PyPI takes no package with such a pin, so One More Warning's own first release waits for emptyproof's. ([#18](https://github.com/found-empty/one_more_warning/issues/18))
 
 ## Not built yet
 
-- Everything taken from emptyproof ("On emptyproof"): silences, code roles, the compilers CI uses, and whether CI makes warnings errors. `--exclude` names the code that is not the project's until then. `check` reads the local build only.
+- The rest of what is taken from emptyproof ("On emptyproof"): silences, code roles, and trial builds on each compiler CI uses. `--exclude` names the code that is not the project's until then. `check` asks emptyproof whether CI makes a climbed warning an error, and fails on the answer only with `--ci`; whether CI's builds have it on is read from the local build only.
 - `--sample` and the cache ("Trial builds").
 - MSVC.
 
@@ -16,7 +18,7 @@ Status: the first version is built: `report`, `next` and `check`, for GCC and Cl
 
 ### Stack
 
-Python 3.12+, packaged for `pip install one-more-warning`, with emptyproof's gates: ruff, mypy strict, pytest with branch coverage, mutation testing, and emptyproof itself on CI. It is to depend on emptyproof (see "On emptyproof") and nothing else; the compilers are run as programs.
+Python 3.12+, packaged for `pip install one-more-warning`, with emptyproof's gates: ruff, mypy strict, pytest with branch coverage, mutation testing, and emptyproof itself on CI. It depends on emptyproof (see "On emptyproof") and nothing else; the compilers are run as programs.
 
 ### On emptyproof
 
@@ -62,7 +64,15 @@ Free rungs (zero hits) first, then by hits, fewest first. Value is not judged by
 
 ### Hold the line
 
-`check` fails when a climbed warning is off in any translation unit, or would be reported without being an error (`-Werror=<warning>` or global `-Werror`). It checks CI's builds too, by emptyproof's warnings-as-errors answer for each compiler: a rung held only locally is not held.
+`check` fails when a climbed warning is off in any translation unit, or would be reported without being an error (`-Werror=<warning>` or global `-Werror`). It reads CI's builds too, by emptyproof's warnings-as-errors answer for each compiler: a rung held only locally is not held. For now what it finds is said, with a line that it is not counted; it counts towards the exit status with `--ci` (see "Decided"). In CI's builds with the compiler a warning was climbed on, for C and for C++:
+
+- it is held where emptyproof's answer is yes, or a build file sets `-Werror=<warning>` for every build: behind no switch, on every platform, in every configuration, with nothing of it unread (in a Makefile, Autotools or Bazel the targets a flag reaches are not worked out, so it is not known). Which targets that flag reaches in CMake or Meson is the local build's to say;
+- it has slipped where nothing below leaves it open and either the top build file sets `-Wno-error=<warning>` for every build and every target, or the answer is no;
+- it is not known where emptyproof cannot tell. That is where its answer is unknown; where `-Werror=<warning>` is set for some builds only, or only in CI; where `-Wno-error=<warning>` is set for some builds or targets only, or beside a `-Werror=<warning>`, the later of which a build takes; where a flag is not resolved (`${FLAGS}`: it may be the warning's own, or the one that undoes it); where something that may set a flag was not read (a CMake toolchain file); where no CI job is seen to build, or none with that compiler. `check` then says why, and with `--ci` gives no answer (exit status 2), as it does when emptyproof cannot use the project's `.emptyproof.toml`.
+
+A warning climbed on Clang is asked of Apple's Clang too, which emptyproof tells apart. A group flag (`-Werror=all`) is not read as making its warnings errors, here or in the local build.
+
+`--local` checks the local build only.
 
 Hits in system headers, and in code emptyproof's roles name vendored (outside the repository, or inside it, such as `third_party/`), are not counted.
 

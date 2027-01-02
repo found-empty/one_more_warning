@@ -8,7 +8,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from one_more_warning import __version__, report, state
+from one_more_warning import __version__, ci, report, state
 from one_more_warning.build import Build, BuildError, find, read
 from one_more_warning.compilers import CompilerError
 from one_more_warning.held import hold
@@ -24,7 +24,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
     options = _parser().parse_args(arguments)
     try:
         return int(options.run(options))
-    except (BuildError, CompilerError, StateError) as error:
+    except (BuildError, ci.CiError, CompilerError, StateError) as error:
         print(f"one-more-warning: {error}", file=sys.stderr)
         return NO_ANSWER
 
@@ -46,7 +46,9 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument(
             "--build", type=Path, metavar="PATH", help="the compile_commands.json to read, or the folder with it"
         )
-        if run is not _check:
+        if run is _check:
+            _of_ci(command.add_mutually_exclusive_group())
+        else:
             command.add_argument(
                 "--exclude",
                 action="append",
@@ -101,6 +103,12 @@ def _next(options: argparse.Namespace) -> int:
     return GOOD
 
 
+def _of_ci(options: argparse._MutuallyExclusiveGroup) -> None:
+    """`check`'s options for CI's builds: by default what is found of them is said, and does not count."""
+    options.add_argument("--ci", action="store_true", help="fail on what is found of CI's builds too")
+    options.add_argument("--local", action="store_true", help="check the local build only, not CI's builds")
+
+
 def _check(options: argparse.Namespace) -> int:
     decided = state.read(options.project)
     if not decided.climbed:
@@ -111,6 +119,19 @@ def _check(options: argparse.Namespace) -> int:
         raise BuildError(f"{report.count(len(build.unread), 'file')} cannot be checked: {name}: {why}")
     held = hold(grouped(build), decided)
     print(report.line_held(held, options.project.resolve()), end="")
-    if held.slips:
+    in_ci, unread = (ci.NOTHING, "") if options.local else _in_ci(options, decided)
+    print(report.line_held_in_ci(in_ci, options.ci, unread), end="")
+    counted = in_ci if options.ci else ci.NOTHING
+    if held.slips or counted.slips:
         return BAD
-    return GOOD if held.held else NO_ANSWER
+    return GOOD if held.held and not counted.unknown else NO_ANSWER
+
+
+def _in_ci(options: argparse.Namespace, decided: state.State) -> tuple[ci.CiHeld, str]:
+    """What is found of CI's builds, or why they could not be read: no answer where CI counts, and said where not."""
+    try:
+        return ci.hold(decided, ci.read(options.project)), ""
+    except ci.CiError as error:
+        if options.ci:
+            raise
+        return ci.NOTHING, str(error)

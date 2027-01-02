@@ -446,8 +446,11 @@ class CommandLineTest(CommandTestCase):
             )
 
     def test_check_runs_no_trial_so_it_takes_no_option_of_one(self) -> None:
-        usage = "usage: one-more-warning check [-h] [--build PATH] [project] fail unless every climbed warning is on"
-        self.assertTrue(self.said("check", "--help")[1].startswith(usage))
+        usage = "usage: one-more-warning check [-h] [--build PATH] [--ci | --local] [project] fail unless every climbed"
+        said = self.said("check", "--help")[1]
+        self.assertTrue(said.startswith(usage))
+        self.assertIn("--ci fail on what is found of CI's builds too", said)
+        self.assertIn("--local check the local build only, not CI's builds", said)
 
     def test_the_version(self) -> None:
         out = io.StringIO()
